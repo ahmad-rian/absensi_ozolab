@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { dashboard } from '@/routes';
 
 type Role = { id: string; name: string };
-type UserItem = { id: string; name: string; email: string; phone: string | null; is_active: boolean; roles: Role[] };
+type UserItem = { id: string; name: string; email: string; phone: string | null; is_active: boolean; roles: Role[]; school?: { id: string; name: string } | null };
 type PaginationLink = { url: string | null; label: string; active: boolean };
 type Paginated = { data: UserItem[]; links: PaginationLink[]; from: number | null; to: number | null; total: number; last_page: number };
 
@@ -95,6 +95,7 @@ export default function UsersIndex({ users, roles, filters, isSuperAdmin }: {
                                 <TableHead>Email</TableHead>
                                 <TableHead>Telepon</TableHead>
                                 <TableHead>Role</TableHead>
+                                {isSuperAdmin && <TableHead>Sekolah</TableHead>}
                                 <TableHead>Status</TableHead>
                                 <TableHead className="text-right">Aksi</TableHead>
                             </TableRow>
@@ -102,7 +103,7 @@ export default function UsersIndex({ users, roles, filters, isSuperAdmin }: {
                         <TableBody>
                             {users.data.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="text-muted-foreground py-8 text-center">Tidak ada pengguna ditemukan.</TableCell>
+                                    <TableCell colSpan={isSuperAdmin ? 7 : 6} className="text-muted-foreground py-8 text-center">Tidak ada pengguna ditemukan.</TableCell>
                                 </TableRow>
                             ) : users.data.map((user) => (
                                 <TableRow key={user.id}>
@@ -116,6 +117,7 @@ export default function UsersIndex({ users, roles, filters, isSuperAdmin }: {
                                             </Badge>
                                         ))}
                                     </TableCell>
+                                    {isSuperAdmin && <TableCell>{user.school?.name ?? '-'}</TableCell>}
                                     <TableCell>
                                         <Badge variant={user.is_active ? 'default' : 'secondary'}>{user.is_active ? 'Aktif' : 'Nonaktif'}</Badge>
                                     </TableCell>

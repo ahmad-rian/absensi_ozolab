@@ -143,9 +143,23 @@ export function ModulPengguna() {
     return (
         <div className="space-y-4">
             <Para>Menambah admin dan guru untuk sekolahmu, serta memberi hak akses tambahan per orang.</Para>
+            <Para>
+                Akun yang sudah dihapus tidak mengunci emailnya. Tambahkan pengguna lagi dengan email
+                yang sama, dan akun lama itu aktif kembali dengan nama, role, dan kata sandi yang baru
+                kamu isi.
+            </Para>
+            <Para>
+                Super Admin memilih <b>Sekolah</b> saat menambah pengguna, dan bisa memindahkan akun ke
+                sekolah lain lewat tombol Edit. Kolom Sekolah di daftar pengguna menunjukkan tiap akun
+                bekerja di sekolah mana.
+            </Para>
             <Pitfall>
                 Kamu tidak bisa mengubah role atau hak aksesmu sendiri, dan admin sekolah tidak bisa
                 memberikan hak akses modul sistem kepada siapa pun. Itu penjagaan yang disengaja.
+            </Pitfall>
+            <Pitfall>
+                Akun orang tua tidak bisa dipindahkan ke sekolah lain karena terikat pada data anaknya.
+                Guru yang dipindahkan otomatis dilepas dari jabatan wali kelas di sekolah lama.
             </Pitfall>
         </div>
     );

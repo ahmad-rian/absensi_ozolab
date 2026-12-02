@@ -27,12 +27,14 @@ const roleLabels: Record<string, string> = {
 type Role = { id: string; name: string };
 type Module = { permission: string; label: string };
 type ModuleGroup = { group: string; modules: Module[] };
+type School = { id: string; name: string };
 type EditUser = {
     id: string;
     name: string;
     email: string;
     phone: string | null;
     is_active: boolean;
+    school_id: string | null;
     role: string;
     extra_permissions: string[];
 };
@@ -41,10 +43,12 @@ export default function UsersEdit({
     editUser,
     roles,
     modules,
+    schools,
 }: {
     editUser: EditUser;
     roles: Role[];
     modules: ModuleGroup[];
+    schools: School[];
 }) {
     const { data, setData, put, processing, errors, reset } = useForm({
         password: '',
@@ -53,6 +57,7 @@ export default function UsersEdit({
         email: editUser.email,
         phone: editUser.phone ?? '',
         role: editUser.role,
+        school_id: editUser.school_id ?? '',
         is_active: editUser.is_active,
         extra_permissions: editUser.extra_permissions ?? [],
     });
@@ -156,6 +161,41 @@ export default function UsersEdit({
                                 </Select>
                                 <InputError message={errors.role} />
                             </div>
+                            {schools.length > 0 && (
+                                <div className="grid gap-2">
+                                    <Label>Sekolah</Label>
+                                    <Select
+                                        value={data.school_id}
+                                        onValueChange={(v) =>
+                                            setData('school_id', v)
+                                        }
+                                    >
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Pilih sekolah" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {schools.map((school) => (
+                                                <SelectItem
+                                                    key={school.id}
+                                                    value={school.id}
+                                                >
+                                                    {school.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    {data.school_id !==
+                                        (editUser.school_id ?? '') && (
+                                        <p className="text-xs text-amber-600 dark:text-amber-500">
+                                            Akun akan dipindahkan ke sekolah
+                                            ini. Jika ia wali kelas di sekolah
+                                            lama, kelas itu menjadi tanpa wali
+                                            kelas.
+                                        </p>
+                                    )}
+                                    <InputError message={errors.school_id} />
+                                </div>
+                            )}
                             <div className="flex items-center gap-2.5">
                                 <Checkbox
                                     id="is_active"

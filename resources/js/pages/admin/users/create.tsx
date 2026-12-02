@@ -18,8 +18,17 @@ const roleLabels: Record<string, string> = {
 };
 
 type Role = { id: string; name: string };
+type School = { id: string; name: string };
 
-export default function UsersCreate({ roles }: { roles: Role[] }) {
+export default function UsersCreate({
+    roles,
+    schools,
+    currentSchoolId,
+}: {
+    roles: Role[];
+    schools: School[];
+    currentSchoolId: string | null;
+}) {
     const { data, setData, post, processing, errors } = useForm({
         name: '',
         email: '',
@@ -27,6 +36,7 @@ export default function UsersCreate({ roles }: { roles: Role[] }) {
         password: '',
         password_confirmation: '',
         role: '',
+        school_id: currentSchoolId ?? '',
     });
 
     function handleSubmit(e: React.FormEvent) {
@@ -44,7 +54,7 @@ export default function UsersCreate({ roles }: { roles: Role[] }) {
                     </Button>
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight">Tambah Pengguna</h1>
-                        <p className="text-muted-foreground text-sm">Buat akun operator/admin untuk sekolah ini.</p>
+                        <p className="text-muted-foreground text-sm">{schools.length > 0 ? 'Buat akun operator/admin untuk sekolah yang dipilih.' : 'Buat akun operator/admin untuk sekolah ini.'}</p>
                     </div>
                 </div>
 
@@ -79,6 +89,21 @@ export default function UsersCreate({ roles }: { roles: Role[] }) {
                                 </Select>
                                 <InputError message={errors.role} />
                             </div>
+                            {schools.length > 0 && (
+                                <div className="grid gap-2">
+                                    <Label>Sekolah</Label>
+                                    <Select value={data.school_id} onValueChange={(v) => setData('school_id', v)}>
+                                        <SelectTrigger><SelectValue placeholder="Pilih sekolah" /></SelectTrigger>
+                                        <SelectContent>
+                                            {schools.map((school) => (
+                                                <SelectItem key={school.id} value={school.id}>{school.name}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <p className="text-muted-foreground text-xs">Akun ini akan masuk dan bekerja di sekolah yang dipilih.</p>
+                                    <InputError message={errors.school_id} />
+                                </div>
+                            )}
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="grid gap-2">
                                     <Label>Password</Label>
