@@ -129,7 +129,13 @@ class LibraryVisitRecorder
             return null;
         }
 
-        $lastEvent = $last->exited_at ?? $last->entered_at;
+        // Kolom jam disimpan sebagai jam dinding sekolah, tetapi dibaca kembali
+        // berlabel zona aplikasi (UTC). Beri label zona sekolah dulu supaya
+        // selisihnya tidak meleset tujuh jam dan jeda ini benar-benar berlaku.
+        $lastEvent = Carbon::parse(
+            ($last->exited_at ?? $last->entered_at)->format('Y-m-d H:i:s'),
+            SchoolTime::timezone(),
+        );
 
         if ($lastEvent->diffInSeconds($timestamp, absolute: true) >= self::COOLDOWN_SECONDS) {
             return null;

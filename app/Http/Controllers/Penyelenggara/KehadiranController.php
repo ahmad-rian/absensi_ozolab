@@ -95,7 +95,7 @@ class KehadiranController extends Controller
                     // activitylog v5 menyimpan perubahan di `attribute_changes`.
                     'lama' => $a->attribute_changes?->get('old')['status'] ?? null,
                     'baru' => $a->attribute_changes?->get('attributes')['status'] ?? null,
-                    'perubahan' => self::ringkasPerubahan($a, $program->timezone),
+                    'perubahan' => self::ringkasPerubahan($a),
                 ]);
         }
 
@@ -188,7 +188,7 @@ class KehadiranController extends Controller
      * Kalimat singkat satu perubahan kehadiran: status, atau jam datang/pulang
      * dari scan (yang statusnya tidak berubah).
      */
-    private static function ringkasPerubahan(Activity $a, string $zona): string
+    private static function ringkasPerubahan(Activity $a): string
     {
         $lama = $a->attribute_changes?->get('old') ?? [];
         $baru = $a->attribute_changes?->get('attributes') ?? [];
@@ -200,7 +200,7 @@ class KehadiranController extends Controller
 
         foreach (['datang_at' => 'Datang', 'pulang_at' => 'Pulang'] as $kolom => $label) {
             if (! empty($baru[$kolom]) && ($lama[$kolom] ?? null) !== $baru[$kolom]) {
-                $bagian[] = $label.' '.self::jamDinding((string) $baru[$kolom], $zona);
+                $bagian[] = $label.' '.self::jamDinding((string) $baru[$kolom]);
             }
         }
 
@@ -212,15 +212,13 @@ class KehadiranController extends Controller
     }
 
     /**
-     * Log aktivitas menyimpan jam sebagai ISO ber-zona (UTC); tampilkan
-     * kembali dalam jam dinding program. Nilai tanpa zona sudah jam dinding.
+     * Kolom jam kehadiran berisi jam dinding program, tetapi log aktivitas
+     * menuliskannya sebagai ISO berlabel zona aplikasi (UTC). Label itu bukan
+     * zona yang sebenarnya, jadi angkanya dipakai apa adanya; mengonversinya
+     * ke zona program menggeser jam tujuh jam.
      */
-    private static function jamDinding(string $nilai, string $zona): string
+    private static function jamDinding(string $nilai): string
     {
-        if (preg_match('/(Z|[+-]\d{2}:?\d{2})$/', $nilai) === 1) {
-            return CarbonImmutable::parse($nilai)->setTimezone($zona)->format('H:i');
-        }
-
-        return substr($nilai, 11, 5);
+        return CarbonImmutable::parse($nilai)->format('H:i');
     }
 }
