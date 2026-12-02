@@ -20,7 +20,7 @@
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
         "openspout/openspout": "^5.8",
-        "spatie/browsershot": "^4.0",
+        "spatie/browsershot": "^5.0",
         "spatie/laravel-activitylog": "^5.0",
         "spatie/laravel-permission": "^7.4"
     },
