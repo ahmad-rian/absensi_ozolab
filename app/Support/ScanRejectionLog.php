@@ -32,13 +32,19 @@ class ScanRejectionLog
     /** Baris per menit per sekolah. Gun macet tidak boleh memenuhi disk. */
     private const MAX_PER_MENIT = 30;
 
+    /**
+     * Kanal sendiri (storage/logs/scan-*.log) yang tidak tunduk pada LOG_LEVEL.
+     * Produksi memakai LOG_LEVEL=error; lewat kanal bawaan, catatan ini hilang.
+     */
+    private const KANAL = 'scan';
+
     public static function tolak(School $school, ?string $token, string $gerbang): void
     {
         if (! self::bolehMencatat($school)) {
             return;
         }
 
-        Log::warning('scan-ditolak', [
+        Log::channel(self::KANAL)->warning('scan-ditolak', [
             'gerbang' => $gerbang,
             'sekolah' => $school->name,
             'sekolah_id' => $school->id,
@@ -61,7 +67,7 @@ class ScanRejectionLog
             return;
         }
 
-        Log::warning('scan-bacaan-kotor', [
+        Log::channel(self::KANAL)->warning('scan-bacaan-kotor', [
             'sekolah' => $school->name,
             'sekolah_id' => $school->id,
             'sebab' => 'diselamatkan_dari_bacaan_kotor',

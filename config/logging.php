@@ -75,6 +75,19 @@ return [
             'replace_placeholders' => true,
         ],
 
+        /*
+         * Penolakan scan gerbang. Sengaja tidak ikut LOG_LEVEL: produksi memakai
+         * `error`, sehingga catatan level warning ini dulu tidak pernah tertulis
+         * dan diagnosa "kartu tidak dikenali" kembali jadi kerja menebak.
+         */
+        'scan' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/scan.log'),
+            'level' => 'debug',
+            'days' => 14,
+            'replace_placeholders' => true,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

@@ -117,3 +117,32 @@ test('kartu yang dikenali tidak mencatat apa pun', function () {
 
     expect($tercatat())->toBeEmpty();
 });
+
+/**
+ * Produksi memakai LOG_LEVEL=error. Lewat kanal bawaan, penolakan level warning
+ * tidak pernah tertulis - grep log server kosong total walau kartu ditolak.
+ */
+test('penolakan tetap tertulis ke berkas walau LOG_LEVEL bawaan error', function () {
+    $berkas = storage_path('logs/scan-uji-'.uniqid().'.log');
+
+    config([
+        'logging.channels.daily.level' => 'error',
+        'logging.channels.scan' => [...config('logging.channels.scan'), 'driver' => 'single', 'path' => $berkas],
+    ]);
+    Log::forgetChannel('scan');
+
+    try {
+        tembakGerbang(School::factory()->create(), 'token-karangan-yang-panjang')->assertNotFound();
+
+        expect(file_exists($berkas))->toBeTrue()
+            ->and(file_get_contents($berkas))->toContain('scan-ditolak')
+            ->and(file_get_contents($berkas))->toContain('tidak_ada_di_mana_pun');
+    } finally {
+        @unlink($berkas);
+        Log::forgetChannel('scan');
+    }
+});
+
+test('kanal scan tidak ikut LOG_LEVEL', function () {
+    expect(config('logging.channels.scan.level'))->toBe('debug');
+});
