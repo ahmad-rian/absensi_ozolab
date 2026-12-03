@@ -4,8 +4,11 @@ use App\Enums\AttendanceType;
 use App\Models\AttendanceSchedule;
 use App\Models\School;
 use App\Models\Student;
+use App\Models\User;
 use App\Support\SchoolTime;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 
 beforeEach(function () {
     // Dihitung sebelum travelTo supaya tetap menunjuk Senin yang sama
@@ -221,4 +224,59 @@ test('super admin can regenerate scanner token and old link dies', function () {
 
     $this->get("/scan/{$oldToken}")->assertNotFound();
     $this->get(route('public.scanner', $school->scanner_token))->assertOk();
+});
+
+/**
+ * Peramban gerbang yang pernah dipakai login (dengan "ingat saya") tetap
+ * mengirim cookie remember ke rute scan. Rute itu tanpa session, tetapi
+ * middleware web yang memanggil `$request->user()` membuat guard mengenali
+ * akun lewat cookie tersebut, lalu global scope sekolah mengunci pencarian
+ * siswa ke sekolah akun itu: semua kartu sekolah gerbang "tidak dikenali".
+ */
+function cookieIngatSaya(User $user): array
+{
+    $user->forceFill(['remember_token' => Str::random(60)])->save();
+    $guard = auth()->guard('web');
+
+    return [$guard->getRecallerName() => $user->id.'|'.$user->remember_token.'|'.$user->getAuthPassword()];
+}
+
+test('scan gerbang tetap mengenali kartu walau peramban login sebagai akun sekolah lain', function (string $peran) {
+    [$school, $student] = makeScannableStudent();
+    $akun = $peran === 'super' ? createSuperAdminUser() : createAdminUser();
+
+    $this->withCredentials()->withCookies(cookieIngatSaya($akun))
+        ->postJson(route('public.scanner.scan', $school->scanner_token), ['token' => $student->qr_token])
+        ->assertOk()
+        ->assertJson(['success' => true, 'student' => ['type' => 'CHECK_IN']]);
+
+    expect($student->attendances()->count())->toBe(1);
+})->with(['admin', 'super']);
+
+test('scan gerbang lewat kode pendek tetap jalan walau akun yang login wajib ganti sandi', function () {
+    [$school, $student] = makeScannableStudent();
+    $akun = createAdminUser(['must_change_password' => true]);
+
+    $this->withCredentials()->withCookies(cookieIngatSaya($akun))
+        ->postJson('/g/'.substr($school->scanner_token, 0, 8), ['token' => $student->qr_token])
+        ->assertOk()
+        ->assertJson(['success' => true]);
+});
+
+test('cookie ingat saya di tes memang dikenali sebagai akun yang login', function () {
+    $akun = createAdminUser(['must_change_password' => false]);
+
+    $this->withCookies(cookieIngatSaya($akun))->get(route('dashboard'))->assertOk();
+    $this->assertAuthenticatedAs($akun);
+});
+
+test('semua rute scan publik berjalan sebagai tamu', function () {
+    $tanpaTamu = collect(Route::getRoutes()->getRoutes())
+        ->filter(fn ($r) => preg_match('#^(scan|scan-peserta|g|p|h|hadir)/#', $r->uri()) === 1)
+        ->reject(fn ($r) => in_array('tanpa-akun', $r->gatherMiddleware(), true))
+        ->map(fn ($r) => implode('|', $r->methods()).' '.$r->uri())
+        ->values()
+        ->all();
+
+    expect($tanpaTamu)->toBe([]);
 });

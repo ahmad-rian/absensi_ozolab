@@ -42,6 +42,11 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // Dipakai rute scan publik lewat middleware `tanpa-akun`: selalu tamu.
+        'tanpa-akun' => [
+            'driver' => 'tanpa-akun',
+        ],
     ],
 
     /*

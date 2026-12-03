@@ -103,140 +103,144 @@ Route::get('/', fn () => auth()->check() ? to_route(auth()->user()->homeRoute())
 // Berkas yang dibaca mesin. robots.txt tetap berkas statis di public/.
 Route::get('sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
 Route::get('llms.txt', [SeoController::class, 'llms'])->name('seo.llms');
-Route::get('scan-peserta/{token}', [CardAttendanceController::class, 'scanner'])->name('public.card-scanner');
-Route::get('scan-peserta/{token}/riwayat', [CardAttendanceController::class, 'riwayat'])->middleware('throttle:60,1')->name('public.card-scanner.riwayat');
-Route::post('scan-peserta/{token}/{mode}', [CardAttendanceController::class, 'scan'])->whereIn('mode', ['masuk', 'pulang'])->middleware('throttle:scan-gerbang')->name('public.card-scanner.scan');
+// Semua halaman dan endpoint scan publik berjalan sebagai tamu (lihat TanpaAkun):
+// sekolah/programnya datang dari token URL, bukan dari akun yang kebetulan login.
+Route::middleware('tanpa-akun')->group(function () {
+    Route::get('scan-peserta/{token}', [CardAttendanceController::class, 'scanner'])->name('public.card-scanner');
+    Route::get('scan-peserta/{token}/riwayat', [CardAttendanceController::class, 'riwayat'])->middleware('throttle:60,1')->name('public.card-scanner.riwayat');
+    Route::post('scan-peserta/{token}/{mode}', [CardAttendanceController::class, 'scan'])->whereIn('mode', ['masuk', 'pulang'])->middleware('throttle:scan-gerbang')->name('public.card-scanner.scan');
 
-Route::get('scan/{school:scanner_token}', [PublicScannerController::class, 'index'])->name('public.scanner');
+    Route::get('scan/{school:scanner_token}', [PublicScannerController::class, 'index'])->name('public.scanner');
 
-/*
- | Rute perangkat gerbang: tanpa session, tanpa CSRF, tanpa Inertia.
- |
- | Yang membukanya box Android TV berspesifikasi rendah yang menyala sepanjang
- | hari. Dulu tiap buka halaman DAN tiap kartu ditempel menulis satu baris
- | session - dipicu semata oleh `csrf_token()` di dalam Blade-nya, karena
- | `StartSession` selalu menyimpan tanpa memeriksa apakah ada yang berubah.
- |
- | CSRF dilepas karena di sini ia tidak menjaga apa pun: ia melindungi sesi
- | login, sedangkan gerbang tidak punya sesi. Penjaga sebenarnya `scanner_token`
- | di URL plus `qr_token` kartu - dan penyerang yang memegang keduanya bisa
- | memanggil endpoint ini lewat curl tanpa terhalang CSRF sama sekali.
- |
- | `HandleInertiaRequests` ikut dilepas karena ia membaca session (`flash`) dan
- | akan melempar tanpa session; ia juga menempelkan `Vary: X-Inertia` yang cuma
- | memecah cache di depan Cloudflare untuk halaman yang bukan Inertia.
- |
- | Sengaja HANYA empat rute ini. Scan React, sholat, dan perpustakaan tetap
- | bersession - masing-masing punya pertimbangan sendiri, dan ada tes yang
- | menjaga pengecualian ini tidak melebar diam-diam.
- */
-$tanpaSession = [
-    StartSession::class,
-    ShareErrorsFromSession::class,
-    PreventRequestForgery::class,
-    HandleInertiaRequests::class,
-    AddLinkHeadersForPreloadedAssets::class,
-];
+    /*
+     | Rute perangkat gerbang: tanpa session, tanpa CSRF, tanpa Inertia.
+     |
+     | Yang membukanya box Android TV berspesifikasi rendah yang menyala sepanjang
+     | hari. Dulu tiap buka halaman DAN tiap kartu ditempel menulis satu baris
+     | session - dipicu semata oleh `csrf_token()` di dalam Blade-nya, karena
+     | `StartSession` selalu menyimpan tanpa memeriksa apakah ada yang berubah.
+     |
+     | CSRF dilepas karena di sini ia tidak menjaga apa pun: ia melindungi sesi
+     | login, sedangkan gerbang tidak punya sesi. Penjaga sebenarnya `scanner_token`
+     | di URL plus `qr_token` kartu - dan penyerang yang memegang keduanya bisa
+     | memanggil endpoint ini lewat curl tanpa terhalang CSRF sama sekali.
+     |
+     | `HandleInertiaRequests` ikut dilepas karena ia membaca session (`flash`) dan
+     | akan melempar tanpa session; ia juga menempelkan `Vary: X-Inertia` yang cuma
+     | memecah cache di depan Cloudflare untuk halaman yang bukan Inertia.
+     |
+     | Sengaja HANYA empat rute ini. Scan React, sholat, dan perpustakaan tetap
+     | bersession - masing-masing punya pertimbangan sendiri, dan ada tes yang
+     | menjaga pengecualian ini tidak melebar diam-diam.
+     */
+    $tanpaSession = [
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+        HandleInertiaRequests::class,
+        AddLinkHeadersForPreloadedAssets::class,
+    ];
 
-Route::post('scan/{school:scanner_token}', [PublicScannerController::class, 'scan'])
-    ->middleware('throttle:scan-gerbang')
-    ->withoutMiddleware($tanpaSession)
-    ->name('public.scanner.scan');
+    Route::post('scan/{school:scanner_token}', [PublicScannerController::class, 'scan'])
+        ->middleware('throttle:scan-gerbang')
+        ->withoutMiddleware($tanpaSession)
+        ->name('public.scanner.scan');
 
-// Versi ringan untuk perangkat gerbang berspesifikasi rendah (box Android TV).
-// Blade polos tanpa React/Inertia/Tailwind: app.css memakai oklch() yang baru
-// dikenal Chrome 111+, sedangkan box semacam itu umumnya masih Chrome 80-100 dan
-// gagal mem-parse seluruh variabel warnanya. POST-nya tetap ke public.scanner.scan
-// supaya logika absensinya tidak punya salinan kedua.
-Route::get('scan/{school:scanner_token}/ringan', [PublicScannerController::class, 'light'])
-    ->withoutMiddleware($tanpaSession)
-    ->name('public.scanner.light');
+    // Versi ringan untuk perangkat gerbang berspesifikasi rendah (box Android TV).
+    // Blade polos tanpa React/Inertia/Tailwind: app.css memakai oklch() yang baru
+    // dikenal Chrome 111+, sedangkan box semacam itu umumnya masih Chrome 80-100 dan
+    // gagal mem-parse seluruh variabel warnanya. POST-nya tetap ke public.scanner.scan
+    // supaya logika absensinya tidak punya salinan kedua.
+    Route::get('scan/{school:scanner_token}/ringan', [PublicScannerController::class, 'light'])
+        ->withoutMiddleware($tanpaSession)
+        ->name('public.scanner.light');
 
-// Alamat pendek menuju halaman ringan di atas. Alamatnya diketik dengan remote
-// TV, jadi 40 karakter scanner_token tidak masuk akal. Throttle-nya rapat karena
-// rute ini satu-satunya yang mengubah tebakan pendek jadi token penuh.
-// Konsol kamera untuk HP lewat kode pendek (halaman ringan tanpa kamera).
-// Bersession karena halaman React; endpoint scan-nya tetap POST /g/{kode}.
-Route::get('g/{kode}/kamera', [PublicScannerController::class, 'kameraPendek'])
-    ->middleware('throttle:30,1')
-    ->name('public.scanner.short.kamera');
+    // Alamat pendek menuju halaman ringan di atas. Alamatnya diketik dengan remote
+    // TV, jadi 40 karakter scanner_token tidak masuk akal. Throttle-nya rapat karena
+    // rute ini satu-satunya yang mengubah tebakan pendek jadi token penuh.
+    // Konsol kamera untuk HP lewat kode pendek (halaman ringan tanpa kamera).
+    // Bersession karena halaman React; endpoint scan-nya tetap POST /g/{kode}.
+    Route::get('g/{kode}/kamera', [PublicScannerController::class, 'kameraPendek'])
+        ->middleware('throttle:30,1')
+        ->name('public.scanner.short.kamera');
 
-Route::get('g/{kode}', [PublicScannerController::class, 'shortLink'])
-    ->middleware('throttle:30,1')
-    ->withoutMiddleware($tanpaSession)
-    ->name('public.scanner.short');
+    Route::get('g/{kode}', [PublicScannerController::class, 'shortLink'])
+        ->middleware('throttle:30,1')
+        ->withoutMiddleware($tanpaSession)
+        ->name('public.scanner.short');
 
-Route::post('g/{kode}', [PublicScannerController::class, 'shortScan'])
-    ->middleware('throttle:scan-gerbang')
-    ->withoutMiddleware($tanpaSession)
-    ->name('public.scanner.short.scan');
+    Route::post('g/{kode}', [PublicScannerController::class, 'shortScan'])
+        ->middleware('throttle:scan-gerbang')
+        ->withoutMiddleware($tanpaSession)
+        ->name('public.scanner.short.scan');
 
-// Halaman scan ringan peserta (haji/umrah) - sama dengan /g/ tapi per layout.
-// Satu link: scan pertama hari itu masuk, scan berikutnya pulang.
-Route::get('p/{kode}/kamera', [CardAttendanceController::class, 'kameraRingan'])
-    ->middleware('throttle:30,1')
-    ->name('public.card-scanner.short.kamera');
+    // Halaman scan ringan peserta (haji/umrah) - sama dengan /g/ tapi per layout.
+    // Satu link: scan pertama hari itu masuk, scan berikutnya pulang.
+    Route::get('p/{kode}/kamera', [CardAttendanceController::class, 'kameraRingan'])
+        ->middleware('throttle:30,1')
+        ->name('public.card-scanner.short.kamera');
 
-Route::get('p/{kode}', [CardAttendanceController::class, 'ringan'])
-    ->middleware('throttle:30,1')
-    ->withoutMiddleware($tanpaSession)
-    ->name('public.card-scanner.short');
+    Route::get('p/{kode}', [CardAttendanceController::class, 'ringan'])
+        ->middleware('throttle:30,1')
+        ->withoutMiddleware($tanpaSession)
+        ->name('public.card-scanner.short');
 
-Route::get('p/{kode}/riwayat', [CardAttendanceController::class, 'riwayatRingan'])
-    ->middleware('throttle:60,1')
-    ->withoutMiddleware($tanpaSession)
-    ->name('public.card-scanner.short.riwayat');
+    Route::get('p/{kode}/riwayat', [CardAttendanceController::class, 'riwayatRingan'])
+        ->middleware('throttle:60,1')
+        ->withoutMiddleware($tanpaSession)
+        ->name('public.card-scanner.short.riwayat');
 
-Route::post('p/{kode}', [CardAttendanceController::class, 'scanRingan'])
-    ->middleware('throttle:scan-gerbang')
-    ->withoutMiddleware($tanpaSession)
-    ->name('public.card-scanner.short.scan');
+    Route::post('p/{kode}', [CardAttendanceController::class, 'scanRingan'])
+        ->middleware('throttle:scan-gerbang')
+        ->withoutMiddleware($tanpaSession)
+        ->name('public.card-scanner.short.scan');
 
-// Scan program penyelenggara (spec 004) - terpisah total dari /p dan
-// /scan-peserta milik Kartu Bebas/haji. Kamera bersession (halaman React);
-// endpoint JSON & halaman ringan tanpa session, sama dengan /p.
-Route::get('hadir/{kode}', [PublicProgramScanController::class, 'halaman'])
-    ->middleware('throttle:30,1')
-    ->name('public.program-scan');
-Route::get('hadir/{kode}/riwayat', [PublicProgramScanController::class, 'riwayat'])
-    ->middleware('throttle:60,1')
-    ->withoutMiddleware($tanpaSession)
-    ->name('public.program-scan.riwayat');
-Route::post('hadir/{kode}', [PublicProgramScanController::class, 'scan'])
-    ->middleware('throttle:scan-gerbang')
-    ->withoutMiddleware($tanpaSession)
-    ->name('public.program-scan.scan');
-Route::get('h/{kode}/kamera', [PublicProgramScanController::class, 'kameraRingan'])
-    ->middleware('throttle:30,1')
-    ->name('public.program-scan.ringan.kamera');
-Route::get('h/{kode}', [PublicProgramScanController::class, 'ringan'])
-    ->middleware('throttle:30,1')
-    ->withoutMiddleware($tanpaSession)
-    ->name('public.program-scan.ringan');
-Route::get('h/{kode}/riwayat', [PublicProgramScanController::class, 'riwayat'])
-    ->middleware('throttle:60,1')
-    ->withoutMiddleware($tanpaSession)
-    ->name('public.program-scan.ringan.riwayat');
-Route::post('h/{kode}', [PublicProgramScanController::class, 'scanRingan'])
-    ->middleware('throttle:scan-gerbang')
-    ->withoutMiddleware($tanpaSession)
-    ->name('public.program-scan.ringan.scan');
+    // Scan program penyelenggara (spec 004) - terpisah total dari /p dan
+    // /scan-peserta milik Kartu Bebas/haji. Kamera bersession (halaman React);
+    // endpoint JSON & halaman ringan tanpa session, sama dengan /p.
+    Route::get('hadir/{kode}', [PublicProgramScanController::class, 'halaman'])
+        ->middleware('throttle:30,1')
+        ->name('public.program-scan');
+    Route::get('hadir/{kode}/riwayat', [PublicProgramScanController::class, 'riwayat'])
+        ->middleware('throttle:60,1')
+        ->withoutMiddleware($tanpaSession)
+        ->name('public.program-scan.riwayat');
+    Route::post('hadir/{kode}', [PublicProgramScanController::class, 'scan'])
+        ->middleware('throttle:scan-gerbang')
+        ->withoutMiddleware($tanpaSession)
+        ->name('public.program-scan.scan');
+    Route::get('h/{kode}/kamera', [PublicProgramScanController::class, 'kameraRingan'])
+        ->middleware('throttle:30,1')
+        ->name('public.program-scan.ringan.kamera');
+    Route::get('h/{kode}', [PublicProgramScanController::class, 'ringan'])
+        ->middleware('throttle:30,1')
+        ->withoutMiddleware($tanpaSession)
+        ->name('public.program-scan.ringan');
+    Route::get('h/{kode}/riwayat', [PublicProgramScanController::class, 'riwayat'])
+        ->middleware('throttle:60,1')
+        ->withoutMiddleware($tanpaSession)
+        ->name('public.program-scan.ringan.riwayat');
+    Route::post('h/{kode}', [PublicProgramScanController::class, 'scanRingan'])
+        ->middleware('throttle:scan-gerbang')
+        ->withoutMiddleware($tanpaSession)
+        ->name('public.program-scan.ringan.scan');
 
-// Absen sholat - URL tersendiri untuk sekolah yang memisahkan perangkat mushola
-// dari gerbang. Sejak gerbang utama ikut mencatat sholat (GerbangRecorder), ini
-// bukan lagi satu-satunya jalan, tapi tautannya sudah tersebar dan tetap hidup.
-//
-// Batas lajunya disamakan dengan gerbang utama: `throttle:120,1` bawaan dihitung
-// per ALAMAT IP, dan satu gedung berbagi satu IP publik - saat jamaah bubar dan
-// puluhan kartu ditempel berbarengan, batas itu tersentuh dan scan ditolak karena
-// alasan yang tidak ada hubungannya dengan absensi.
-Route::get('scan/{school:scanner_token}/sholat', [PrayerScannerController::class, 'index'])->name('public.prayer-scanner');
-Route::post('scan/{school:scanner_token}/sholat', [PrayerScannerController::class, 'scan'])->middleware('throttle:scan-gerbang')->name('public.prayer-scanner.scan');
+    // Absen sholat - URL tersendiri untuk sekolah yang memisahkan perangkat mushola
+    // dari gerbang. Sejak gerbang utama ikut mencatat sholat (GerbangRecorder), ini
+    // bukan lagi satu-satunya jalan, tapi tautannya sudah tersebar dan tetap hidup.
+    //
+    // Batas lajunya disamakan dengan gerbang utama: `throttle:120,1` bawaan dihitung
+    // per ALAMAT IP, dan satu gedung berbagi satu IP publik - saat jamaah bubar dan
+    // puluhan kartu ditempel berbarengan, batas itu tersentuh dan scan ditolak karena
+    // alasan yang tidak ada hubungannya dengan absensi.
+    Route::get('scan/{school:scanner_token}/sholat', [PrayerScannerController::class, 'index'])->name('public.prayer-scanner');
+    Route::post('scan/{school:scanner_token}/sholat', [PrayerScannerController::class, 'scan'])->middleware('throttle:scan-gerbang')->name('public.prayer-scanner.scan');
 
-// Kunjungan perpustakaan - URL terpisah, alasan yang sama seperti sholat: tablet
-// di perpustakaan tidak boleh bisa salah mode.
-Route::get('scan/{school:scanner_token}/perpustakaan', [LibraryScannerController::class, 'index'])->name('public.library-scanner');
-Route::post('scan/{school:scanner_token}/perpustakaan', [LibraryScannerController::class, 'scan'])->middleware('throttle:scan-gerbang')->name('public.library-scanner.scan');
+    // Kunjungan perpustakaan - URL terpisah, alasan yang sama seperti sholat: tablet
+    // di perpustakaan tidak boleh bisa salah mode.
+    Route::get('scan/{school:scanner_token}/perpustakaan', [LibraryScannerController::class, 'index'])->name('public.library-scanner');
+    Route::post('scan/{school:scanner_token}/perpustakaan', [LibraryScannerController::class, 'scan'])->middleware('throttle:scan-gerbang')->name('public.library-scanner.scan');
+});
 
 Route::get('daftar', [StudentRegistrationController::class, 'index'])->name('student.register');
 Route::post('daftar', [StudentRegistrationController::class, 'store'])->middleware('throttle:10,1')->name('student.register.store');

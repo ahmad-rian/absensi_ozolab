@@ -146,3 +146,15 @@ test('the admin scanner pages are gone - scanning only happens on the public lin
     $this->actingAs($admin)->get('/admin/scanner/sholat')->assertNotFound();
     $this->actingAs($admin)->postJson('/admin/scanner/scan', ['token' => 'abc'])->assertNotFound();
 });
+
+test('scan sholat tetap mengenali kartu walau peramban login sebagai admin sekolah lain', function () {
+    $school = makePrayerSchool();
+    $student = makeMuslimStudent($school);
+
+    $this->actingAs(createAdminUser(['must_change_password' => false]))
+        ->postJson(route('public.prayer-scanner.scan', $school->scanner_token), ['token' => $student->qr_token])
+        ->assertOk()
+        ->assertJson(['success' => true]);
+
+    expect(PrayerAttendance::withoutGlobalScopes()->count())->toBe(1);
+});

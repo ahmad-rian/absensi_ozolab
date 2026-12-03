@@ -245,3 +245,12 @@ test('a visit of another school never leaks into the list', function () {
         ->get(route('admin.kunjungan-perpus'))
         ->assertInertia(fn ($page) => $page->has('visits.data', 0));
 });
+
+test('scan perpustakaan tetap mengenali kartu walau peramban login sebagai admin sekolah lain', function () {
+    [$school, $student] = makeLibrarySchool();
+
+    $this->actingAs(createAdminUser(['must_change_password' => false]))
+        ->postJson(route('public.library-scanner.scan', $school->scanner_token), ['token' => $student->qr_token])
+        ->assertOk()
+        ->assertJson(['success' => true]);
+});

@@ -15,6 +15,7 @@ use App\Http\Middleware\MarkKartuBebasLegacy;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetCurrentPenyelenggara;
 use App\Http\Middleware\SetCurrentSchool;
+use App\Http\Middleware\TanpaAkun;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
@@ -22,6 +23,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Log;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
@@ -48,6 +50,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'bukan-penyelenggara' => EnsureBukanPenyelenggara::class,
             'fitur-penyelenggara' => EnsurePenyelenggaraFeatureEnabled::class,
             'konteks-penyelenggara' => SetCurrentPenyelenggara::class,
+            'tanpa-akun' => TanpaAkun::class,
             'kartu-bebas-legacy' => MarkKartuBebasLegacy::class,
             'studio-token' => AuthenticateStudioToken::class,
         ]);
@@ -71,6 +74,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // memakai konteks request SEBELUMNYA: daftar tampil benar (dirender di
         // controller, setelah middleware jalan) tetapi tautan di dalamnya 404
         // (di-bind pada request berikutnya, sebelum middleware jalan).
+        // `tanpa-akun` harus berjalan sebelum apa pun yang membaca akun login
+        // (StartSession, HandleInertiaRequests, SetCurrentSchool, dst.).
+        $middleware->prependToPriorityList(StartSession::class, TanpaAkun::class);
         $middleware->prependToPriorityList(SubstituteBindings::class, SetCurrentSchool::class);
         $middleware->prependToPriorityList(SubstituteBindings::class, SetCurrentPenyelenggara::class);
     })
