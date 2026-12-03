@@ -39,5 +39,6 @@ test('automatically created parent accounts use the new initial password', funct
     expect($parent->user->must_change_password)->toBeTrue();
     $this->post('/login', ['email' => $parent->user->email, 'password' => '11111111'])->assertSessionHasNoErrors();
     $this->assertAuthenticatedAs($parent->user);
-    $this->get('/orangtua')->assertRedirect(route('password.required.edit'));
+    // Sejak 3fa7373 ganti sandi ortu opsional: portal tetap terbuka.
+    $this->get('/orangtua')->assertOk();
 });

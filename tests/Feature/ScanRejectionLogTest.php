@@ -20,22 +20,6 @@ function tembakGerbang(School $school, string $token)
     );
 }
 
-/**
- * @return Closure(): array<int, array<string, mixed>>
- */
-function tangkapLog(string $pesan = 'scan-ditolak'): Closure
-{
-    $baris = new ArrayObject;
-
-    Log::listen(function ($message) use ($baris, $pesan) {
-        if ($message->message === $pesan) {
-            $baris[] = $message->context;
-        }
-    });
-
-    return fn (): array => $baris->getArrayCopy();
-}
-
 test('token tak dikenal tercatat sebagai tidak ada di mana pun', function () {
     $school = School::factory()->create();
     $tercatat = tangkapLog();

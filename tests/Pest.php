@@ -5,6 +5,7 @@ use App\Models\School;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 use Tests\TestCase;
@@ -180,4 +181,22 @@ function xlsxSheetXml(TestResponse $response): string
     $zip->close();
 
     return $xml;
+}
+
+/**
+ * Kumpulkan context log berpesan `$pesan` selama tes berjalan.
+ *
+ * @return Closure(): array<int, array<string, mixed>>
+ */
+function tangkapLog(string $pesan = 'scan-ditolak'): Closure
+{
+    $baris = new ArrayObject;
+
+    Log::listen(function ($message) use ($baris, $pesan) {
+        if ($message->message === $pesan) {
+            $baris[] = $message->context;
+        }
+    });
+
+    return fn (): array => $baris->getArrayCopy();
 }

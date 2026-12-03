@@ -21,7 +21,8 @@ test('admin can reset a parent password and the parent can log in with it', func
     $this->post('/logout');
     $this->post('/login', ['email' => $parent->email, 'password' => 'SandiBaru123!'])->assertSessionHasNoErrors();
     $this->assertAuthenticatedAs($parent);
-    $this->get('/orangtua')->assertRedirect(route('password.required.edit'));
+    // Sejak 3fa7373 ganti sandi ortu opsional: portal tetap terbuka.
+    $this->get('/orangtua')->assertOk();
 });
 
 test('blank password preserves the existing hash and change requirement', function () {

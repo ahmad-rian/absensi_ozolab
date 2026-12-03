@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AttendanceStatus;
 use App\Enums\AttendanceType;
 use App\Models\Attendance;
 use App\Models\AttendanceSchedule;
@@ -37,6 +38,8 @@ function checkInOnMonday(Student $student): Attendance
         'student_id' => $student->id,
         'attendance_date' => test()->monday->toDateString(),
         'type' => AttendanceType::CheckIn,
+        // Factory memilih status acak; auto-checkout hanya menutup Hadir/Terlambat.
+        'status' => AttendanceStatus::Hadir,
         'recorded_at' => test()->monday->copy()->setTime(7, 0),
     ]);
 }
