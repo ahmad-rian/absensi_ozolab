@@ -132,8 +132,10 @@ body {
 
         @if($type === 'field')
             <div class="el el-field" style="left: calc({{ $el['x'] }} * var(--mm)); top: calc({{ $el['y'] }} * var(--mm)); width: calc({{ $el['width'] ?? 55 }} * var(--mm)); max-width: calc({{ max(8, $cardW - $el['x'] - 1) }} * var(--mm)); font-size: calc({{ $el['fontSize'] ?? 2.0 }} * var(--mm));">
-                <span class="lbl" style="width: calc({{ $el['labelWidth'] ?? 18 }} * var(--mm));">{{ $el['label'] ?? '' }}</span>
-                <span class="sep">:</span>
+                @if($el['showLabel'] ?? true)
+                    <span class="lbl" style="width: calc({{ $el['labelWidth'] ?? 18 }} * var(--mm));">{{ $el['label'] ?? '' }}</span>
+                    <span class="sep">:</span>
+                @endif
                 <span class="val">{{ $resolveValue($el['source'] ?? '') }}</span>
             </div>
         @elseif($type === 'photo')

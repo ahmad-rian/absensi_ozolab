@@ -125,3 +125,46 @@ test('a qr saved before the resize feature keeps its own size', function () {
 
     expect(renderCard($layout, $student))->toContain('width: calc(21 * var(--mm)); height: calc(21 * var(--mm));');
 });
+
+test('label field bisa disembunyikan sehingga kartu hanya menampilkan isinya', function () {
+    $school = School::factory()->create();
+    $student = Student::factory()->create(['school_id' => $school->id, 'full_name' => 'Zahra Gunawan']);
+    $elements = SchoolCardLayout::defaultElements();
+    foreach (array_keys($elements) as $key) {
+        if ($key !== 'field_nama' && $elements[$key]['type'] === 'field') {
+            $elements[$key]['enabled'] = false;
+        }
+    }
+    $elements['field_nama']['showLabel'] = false;
+
+    $layout = SchoolCardLayout::create([
+        'school_id' => $school->id,
+        'name' => 'Tanpa Label',
+        'type' => 'osis',
+        'layout_config' => ['orientation' => 'portrait', 'elements' => $elements],
+    ]);
+
+    $html = renderCard($layout, $student);
+
+    expect($layout->normalizedConfig()['elements']['field_nama']['showLabel'])->toBeFalse()
+        ->and($html)->toContain(e($student->fresh()->full_name))
+        ->and($html)->not->toContain('<span class="lbl"')
+        ->and($html)->not->toContain('<span class="sep">');
+});
+
+test('layout lama tanpa pengaturan label tetap menampilkan label', function () {
+    $school = School::factory()->create();
+    $student = Student::factory()->create(['school_id' => $school->id]);
+    $elements = SchoolCardLayout::defaultElements();
+    unset($elements['field_nama']['showLabel']);
+
+    $layout = SchoolCardLayout::create([
+        'school_id' => $school->id,
+        'name' => 'Lama',
+        'type' => 'osis',
+        'layout_config' => ['orientation' => 'portrait', 'elements' => ['field_nama' => $elements['field_nama']]],
+    ]);
+
+    expect($layout->normalizedConfig()['elements']['field_nama']['showLabel'])->toBeTrue()
+        ->and(renderCard($layout, $student))->toContain('>NAMA</span>');
+});

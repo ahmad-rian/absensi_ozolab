@@ -21,7 +21,7 @@ type FrameItem = {
     category: string;
 };
 
-type FieldElement = { type: 'field'; label: string; source: string; x: number; y: number; width: number; labelWidth: number; fontSize: number; enabled: boolean };
+type FieldElement = { type: 'field'; label: string; source: string; x: number; y: number; width: number; labelWidth: number; fontSize: number; enabled: boolean; showLabel?: boolean };
 type PhotoElement = { type: 'photo'; x: number; y: number; w: number; h: number; enabled: boolean };
 // `size` predates independent w/h and is kept so configs saved before the resize
 // feature still render; the server derives w/h from it in normalizedConfig().
@@ -405,10 +405,14 @@ function CardPreview({
                                     color: '#0c0c14',
                                 }}
                             >
-                                <span className="shrink-0" style={{ width: mm(el.labelWidth) }}>{el.label}</span>
-                                <span className="shrink-0" style={{ paddingLeft: mm(0.6), paddingRight: mm(0.6) }}>:</span>
+                                {el.showLabel !== false && (
+                                    <>
+                                        <span className="shrink-0" style={{ width: mm(el.labelWidth) }}>{el.label}</span>
+                                        <span className="shrink-0" style={{ paddingLeft: mm(0.6), paddingRight: mm(0.6) }}>:</span>
+                                    </>
+                                )}
                                 <span className="overflow-hidden font-bold text-ellipsis">XXXXXXX</span>
-                                {selected && !isMulti && (
+                                {selected && !isMulti && el.showLabel !== false && (
                                     <div
                                         title="Geser posisi titik dua"
                                         onMouseDown={(e) => e.stopPropagation()}
@@ -672,7 +676,9 @@ export default function CardLayoutEditor({ layout, defaultElements, frames }: Pr
             return;
         }
         const commonX = Math.min(...fields.map(([, el]) => el.x));
-        const commonLW = Math.max(...fields.map(([, el]) => el.labelWidth));
+        // Field tanpa label tidak punya titik dua, jadi tidak ikut menentukan kolomnya.
+        const labelled = fields.filter(([, el]) => el.showLabel !== false);
+        const commonLW = labelled.length > 0 ? Math.max(...labelled.map(([, el]) => el.labelWidth)) : 0;
         const next = { ...config.elements };
         for (const [id, el] of fields) {
             next[id] = { ...el, x: commonX, labelWidth: commonLW };
@@ -847,7 +853,21 @@ export default function CardLayoutEditor({ layout, defaultElements, frames }: Pr
                                     {selected.type === 'field' && (
                                         <>
                                             <NumField label="Lebar (mm)" value={selected.width} onChange={(v) => updateElement(soleSelectedId!, { width: v } as Partial<AnyElement>)} />
-                                            <NumField label="Posisi Titik Dua (mm)" value={selected.labelWidth} onChange={(v) => updateElement(soleSelectedId!, { labelWidth: v } as Partial<AnyElement>)} />
+                                            {selected.showLabel !== false && (
+                                                <NumField label="Posisi Titik Dua (mm)" value={selected.labelWidth} onChange={(v) => updateElement(soleSelectedId!, { labelWidth: v } as Partial<AnyElement>)} />
+                                            )}
+                                            <label className="col-span-2 flex items-center gap-2 text-xs">
+                                                <Checkbox
+                                                    checked={selected.showLabel !== false}
+                                                    onCheckedChange={(c) => updateElement(soleSelectedId!, { showLabel: c === true } as Partial<AnyElement>)}
+                                                />
+                                                Tampilkan label &quot;{selected.label} :&quot;
+                                            </label>
+                                            {selected.showLabel === false && (
+                                                <p className="text-muted-foreground col-span-2 text-xs">
+                                                    Kartu hanya menampilkan isinya, mulai dari posisi X. Geser elemen bila perlu supaya tetap rapi.
+                                                </p>
+                                            )}
                                             <FontControl value={selected.fontSize} onChange={(v) => updateElement(soleSelectedId!, { fontSize: v } as Partial<AnyElement>)} />
                                         </>
                                     )}
