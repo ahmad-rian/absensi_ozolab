@@ -270,9 +270,9 @@ test('cookie ingat saya di tes memang dikenali sebagai akun yang login', functio
     $this->assertAuthenticatedAs($akun);
 });
 
-test('semua rute scan publik berjalan sebagai tamu', function () {
+test('semua rute scan dan formulir publik berjalan sebagai tamu', function () {
     $tanpaTamu = collect(Route::getRoutes()->getRoutes())
-        ->filter(fn ($r) => preg_match('#^(scan|scan-peserta|g|p|h|hadir)/#', $r->uri()) === 1)
+        ->filter(fn ($r) => preg_match('#^(scan|scan-peserta|g|p|h|hadir|f|izin|berkas)/|^(daftar|quick-regis|daftar-telegram|izin)(/|$)#', $r->uri()) === 1)
         ->reject(fn ($r) => in_array('tanpa-akun', $r->gatherMiddleware(), true))
         ->map(fn ($r) => implode('|', $r->methods()).' '.$r->uri())
         ->values()

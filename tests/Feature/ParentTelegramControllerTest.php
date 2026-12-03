@@ -136,3 +136,20 @@ test('non numeric chat id is rejected', function () {
         'telegram_chat_id' => 'abc',
     ])->assertStatus(422);
 });
+
+test('daftar telegram tetap jalan walau peramban login sebagai admin sekolah lain', function () {
+    [$school, $student, $parent] = telegramSchoolWithStudent();
+    $this->actingAs(createAdminUser(['must_change_password' => false]));
+
+    $this->get(route('parent.telegram'))->assertOk()->assertInertia(fn ($page) => $page
+        ->where('schools', fn ($schools) => collect($schools)->pluck('id')->contains($school->id)));
+
+    $this->postJson(route('parent.telegram.store'), [
+        'school_id' => $school->id,
+        'student_id' => $student->id,
+        'whatsapp_number' => '081234567890',
+        'telegram_chat_id' => '24680',
+    ])->assertOk()->assertJson(['success' => true]);
+
+    expect($parent->fresh()->telegram_chat_id)->toBe('24680');
+});

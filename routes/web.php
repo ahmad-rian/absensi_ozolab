@@ -242,32 +242,37 @@ Route::middleware('tanpa-akun')->group(function () {
     Route::post('scan/{school:scanner_token}/perpustakaan', [LibraryScannerController::class, 'scan'])->middleware('throttle:scan-gerbang')->name('public.library-scanner.scan');
 });
 
-Route::get('daftar', [StudentRegistrationController::class, 'index'])->name('student.register');
-Route::post('daftar', [StudentRegistrationController::class, 'store'])->middleware('throttle:10,1')->name('student.register.store');
-Route::post('daftar/preview-photo', [StudentRegistrationController::class, 'previewPhoto'])->middleware('throttle:20,1')->name('student.register.preview-photo');
-Route::post('daftar/crop-preview', [StudentRegistrationController::class, 'cropPreview'])->middleware('throttle:20,1')->name('student.register.crop-preview');
-Route::get('daftar/preview/{key}', [StudentRegistrationController::class, 'previewFile'])
-    ->middleware('signed')
-    ->name('student.register.preview-file');
-Route::get('daftar/status/{student}', [StudentRegistrationController::class, 'status'])->middleware('throttle:120,1')->name('student.register.status');
-Route::get('daftar/{student}/hasil', [StudentRegistrationController::class, 'result'])->name('student.register.result');
+// Pendaftaran, Telegram ortu, berkas bertanda tangan, dan form kartu publik juga
+// berjalan sebagai tamu: akun yang kebetulan login di peramban tidak boleh
+// menyaring kelas/sekolah atau mengalihkan pengunjung ke halaman ganti sandi.
+Route::middleware('tanpa-akun')->group(function () {
+    Route::get('daftar', [StudentRegistrationController::class, 'index'])->name('student.register');
+    Route::post('daftar', [StudentRegistrationController::class, 'store'])->middleware('throttle:10,1')->name('student.register.store');
+    Route::post('daftar/preview-photo', [StudentRegistrationController::class, 'previewPhoto'])->middleware('throttle:20,1')->name('student.register.preview-photo');
+    Route::post('daftar/crop-preview', [StudentRegistrationController::class, 'cropPreview'])->middleware('throttle:20,1')->name('student.register.crop-preview');
+    Route::get('daftar/preview/{key}', [StudentRegistrationController::class, 'previewFile'])
+        ->middleware('signed')
+        ->name('student.register.preview-file');
+    Route::get('daftar/status/{student}', [StudentRegistrationController::class, 'status'])->middleware('throttle:120,1')->name('student.register.status');
+    Route::get('daftar/{student}/hasil', [StudentRegistrationController::class, 'result'])->name('student.register.result');
 
-// Form pendek untuk sesi foto sekolah: nama, kelas, nomor absen, nomor foto.
-// Rute terpisah, bukan mode di /daftar - operator membagikan tautannya apa adanya
-// dan tidak boleh bisa salah membuka versi panjang.
-Route::get('quick-regis', [StudentRegistrationController::class, 'quick'])->name('student.register.quick');
-Route::post('quick-regis', [StudentRegistrationController::class, 'storeQuick'])->middleware('throttle:10,1')->name('student.register.quick.store');
+    // Form pendek untuk sesi foto sekolah: nama, kelas, nomor absen, nomor foto.
+    // Rute terpisah, bukan mode di /daftar - operator membagikan tautannya apa adanya
+    // dan tidak boleh bisa salah membuka versi panjang.
+    Route::get('quick-regis', [StudentRegistrationController::class, 'quick'])->name('student.register.quick');
+    Route::post('quick-regis', [StudentRegistrationController::class, 'storeQuick'])->middleware('throttle:10,1')->name('student.register.quick.store');
 
-Route::get('daftar-telegram', [ParentTelegramController::class, 'index'])->name('parent.telegram');
+    Route::get('daftar-telegram', [ParentTelegramController::class, 'index'])->name('parent.telegram');
 
-// Kartu & lembar pas foto (disk atau Google Drive) lewat URL bertanda tangan.
-Route::get('berkas/{log}', BerkasKeluaranController::class)->middleware(['signed', 'throttle:120,1'])->name('berkas-keluaran');
-Route::post('daftar-telegram', [ParentTelegramController::class, 'store'])->middleware('throttle:10,1')->name('parent.telegram.store');
+    // Kartu & lembar pas foto (disk atau Google Drive) lewat URL bertanda tangan.
+    Route::get('berkas/{log}', BerkasKeluaranController::class)->middleware(['signed', 'throttle:120,1'])->name('berkas-keluaran');
+    Route::post('daftar-telegram', [ParentTelegramController::class, 'store'])->middleware('throttle:10,1')->name('parent.telegram.store');
 
-// Public dynamic card form (encrypted link)
-Route::get('f/{token}', [CardFormController::class, 'show'])->name('public.card-forms.show');
-Route::post('f/{token}', [CardFormController::class, 'submit'])->middleware('throttle:10,1')->name('public.card-forms.submit');
-Route::get('f/{token}/status/{submission}', [CardFormController::class, 'status'])->middleware('throttle:120,1')->name('public.card-forms.status');
+    // Public dynamic card form (encrypted link)
+    Route::get('f/{token}', [CardFormController::class, 'show'])->name('public.card-forms.show');
+    Route::post('f/{token}', [CardFormController::class, 'submit'])->middleware('throttle:10,1')->name('public.card-forms.submit');
+    Route::get('f/{token}/status/{submission}', [CardFormController::class, 'status'])->middleware('throttle:120,1')->name('public.card-forms.status');
+});
 
 // Berpindah tenant hanya untuk SUPER_ADMIN - role lain terkunci di sekolahnya.
 Route::middleware(['auth', 'bukan-penyelenggara'])->post('admin/switch-school', function (Request $request) {
@@ -744,7 +749,7 @@ Route::post('lupa-sandi/langsung', [ResetLangsungController::class, 'store'])
 
 // Form izin/sakit publik (tanpa login). Captcha diverifikasi di server; cari
 // siswa & kirim hanya setelah lolos, dan semuanya di-throttle.
-Route::prefix('izin')->name('izin.')->group(function () {
+Route::prefix('izin')->name('izin.')->middleware('tanpa-akun')->group(function () {
     Route::get('/', [PublicIzinController::class, 'index'])->middleware('throttle:izin-publik')->name('index');
     Route::post('verifikasi', [PublicIzinController::class, 'verifikasi'])->middleware('throttle:izin-verifikasi')->name('verifikasi');
     Route::get('siswa', [PublicIzinController::class, 'siswa'])->middleware('throttle:izin-publik')->name('siswa');

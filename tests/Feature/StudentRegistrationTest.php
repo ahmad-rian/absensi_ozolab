@@ -305,3 +305,19 @@ test('nis dengan simbol lain ditolak dengan pesan bahasa indonesia', function ()
     registerStudent($school, $classroom, ['nis' => '17390<x>'])
         ->assertSessionHasErrors(['nis' => 'NIS hanya boleh berisi angka dan/atau huruf (boleh titik atau tanda hubung).']);
 });
+
+test('pendaftaran tetap utuh walau peramban sedang login sebagai admin sekolah lain', function () {
+    $school = School::factory()->create(['is_active' => true]);
+    $classroom = Classroom::factory()->create(['school_id' => $school->id]);
+    $admin = createAdminUser(['must_change_password' => true]);
+
+    $this->actingAs($admin)->get('/daftar')->assertOk()->assertInertia(fn ($page) => $page
+        ->where('classrooms', fn ($kelas) => collect($kelas)->pluck('id')->contains($classroom->id)));
+
+    registerStudent($school, $classroom)->assertOk()->assertJson(['success' => true]);
+
+    $student = Student::withoutGlobalScopes()->where('full_name', 'SISWA UJI')->sole();
+    expect($student->school_id)->toBe($school->id);
+
+    $this->get(route('student.register.status', $student))->assertOk();
+});
